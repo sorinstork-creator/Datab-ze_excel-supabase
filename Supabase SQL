@@ -1,0 +1,179 @@
+-- SQL pro Supabase – IT e-shop / sklad
+-- Vytvořeno podle dodaného Excelu. Spusť celý skript v Supabase > SQL Editor > New query.
+-- Pozn.: Excel obsahuje opakovaná ID pohybu u výdejů; v databázi mají všechny řádky
+-- jedinečné ID 2001–2035. Původní ID z Excelu zůstává ve sloupci excel_id_pohybu.
+
+begin;
+create table if not exists public.kategorie (id_kategorie integer primary key, nazev_kategorie text not null, kratky_popis text);
+create table if not exists public.vyrobci (id_vyrobce text primary key, nazev_vyrobce text not null);
+create table if not exists public.dodavatele (id_dodavatele integer primary key, nazev_dodavatele text not null, id_vyrobce text references public.vyrobci(id_vyrobce));
+create table if not exists public.produkty (id_produktu integer primary key, id_vyrobce text not null references public.vyrobci(id_vyrobce), id_kategorie integer not null references public.kategorie(id_kategorie), nazev_produktu text not null, jednotkova_cena numeric(12,2) not null check (jednotkova_cena >= 0));
+create table if not exists public.uzivatele (id_uzivatele text primary key, login text not null unique, jmeno_a_prijmeni text not null, oddeleni text);
+create table if not exists public.role (id_role text primary key, nazev_role text not null unique, popis_opravneni text);
+create table if not exists public.prirazeni_roli (id_prirazeni text primary key, id_uzivatele text not null references public.uzivatele(id_uzivatele), id_role text not null references public.role(id_role), unique (id_uzivatele, id_role));
+create table if not exists public.pohyby_skladu (id_pohybu integer primary key, excel_id_pohybu integer, datum date not null, id_produktu integer not null references public.produkty(id_produktu), typ_pohybu text not null check (typ_pohybu in ('Příjem', 'Výdej')), mnozstvi integer not null check (mnozstvi > 0), hodnota_kc numeric(12,2) not null check (hodnota_kc >= 0), id_dodavatele integer references public.dodavatele(id_dodavatele));
+
+-- Kategorie
+insert into public.kategorie (id_kategorie, nazev_kategorie, kratky_popis) values
+(1, 'Úložiště', 'Zařízení pro ukládání dat a souborů.'),
+(2, 'Procesory', 'Hlavní součást PC, která zpracovává instrukce.'),
+(3, 'Grafické karty', 'Karta určené pro zpracování obrazu a grafiky.'),
+(4, 'Příslušenství', 'Doplňky pro PC, např. myši a klávesnice.'),
+(5, 'Monitory', 'Obrazovky sloužící k zobrazování obrazu z PC.'),
+(6, 'Operační paměti', 'Paměť pro dočasné ukládání dat při práci PC.'),
+(7, 'Chlazení', 'Komponenty, které odvádějí teplo z PC nebo z komponentů.'),
+(8, 'Zdroje', 'Zařízení, která dodávají elektrickou energii PC.'),
+(9, 'Základní desky', 'Desky, které propojují všechny hlavní komponenty PC.'),
+(10, 'PC skříně', 'Kryty, do kterých se umisťují jednotlivé komponenty.'),
+(11, 'Notebooky', 'Přenosné PC pro práci, školu i zábavu (hry, streamování, atd...).'),
+(12, 'Software', 'Programy a aplikace určené pro PC.'),
+(13, 'Herní konzole', 'Zařízení určená pro hraní her.'),
+(14, 'Tiskárny a skenery', 'Zařízení pro tisk a digitalizaci dokumentů.'),
+(15, 'Kabely a adaptéry', 'Kabely a redukce pro propojení různých zařízení.')
+on conflict (id_kategorie) do update set nazev_kategorie=excluded.nazev_kategorie, kratky_popis=excluded.kratky_popis;
+
+-- Výrobci
+insert into public.vyrobci (id_vyrobce, nazev_vyrobce) values
+('A', 'IZIO'),
+('B', 'Codex'),
+('C', 'Liam´s Comp-s'),
+('D', 'Dylan´s'),
+('E', 'QuiteQuiet')
+on conflict (id_vyrobce) do update set nazev_vyrobce=excluded.nazev_vyrobce;
+
+-- Dodavatelé
+insert into public.dodavatele (id_dodavatele, nazev_dodavatele, id_vyrobce) values
+(101, 'IZIO CZ', 'A'),
+(102, 'Codex Company UK', 'B'),
+(105, 'LC-s DE', 'C'),
+(103, 'Dylan´s Firma CZ', 'D'),
+(104, 'QuiteQuiet Corporation DE', 'E')
+on conflict (id_dodavatele) do update set nazev_dodavatele=excluded.nazev_dodavatele, id_vyrobce=excluded.id_vyrobce;
+
+-- Produkty
+insert into public.produkty (id_produktu, id_vyrobce, nazev_produktu, id_kategorie, jednotkova_cena) values
+(1001, 'A', 'IZIO SSD SATA 1TB', 1, 1590),
+(1002, 'A', 'IZIO SSD M.2 NVMe 2TB', 1, 3190),
+(1003, 'A', 'IZIO Termal Paste 4g', 7, 190),
+(1004, 'A', 'IZIO Cat5e 15m', 15, 180),
+(1005, 'A', 'IZIO HDD 2TB', 1, 1690),
+(1006, 'A', 'IZIO Fire Gaming Mousepad', 4, 390),
+(1007, 'A', 'IZIO Gaming mouse', 4, 890),
+(1008, 'A', 'IZIO PC skříň ATX Mid Tower Black', 10, 1790),
+(1009, 'A', 'IZIO 24" IPS Monitor 144Hz', 5, 3290),
+(1010, 'B', 'Codex 27" OLED Monitor 240Hz', 5, 17990),
+(1011, 'B', 'Codex RGB 8GB DDR4 RAM', 6, 690),
+(1012, 'A', 'Herní Konzole IZIO v5', 13, 13490),
+(1013, 'B', 'Codex RGB 16GB (2x8GB) DDR4 RAM', 6, 1290),
+(1014, 'B', 'Codex 27" IPS Monitor 144Hz', 5, 4990),
+(1015, 'D', 'Dylan´s Tiskárna se skenerem', 14, 2490),
+(1016, 'B', 'Codex 24" IPS Monitor 120Hz', 5, 2790),
+(1017, 'B', 'Codex RTX 5060 8GB GDDR7', 3, 12490),
+(1018, 'B', 'Codex RGB Light Strip 10m', 15, 490),
+(1019, 'E', 'QuiteQuiet RGB Fans (3-Pack)', 7, 890),
+(1020, 'E', 'QuiteQuiet CPU Air Cooler', 7, 990),
+(1021, 'E', 'QuiteQuiet Power Supply 1000W', 8, 3890),
+(1022, 'E', 'QuiteQuiet Power Supply 500W', 8, 1290),
+(1023, 'E', 'QuiteQuiet Power Supply 800W', 8, 2590),
+(1024, 'E', 'QuiteQuiet Fans (3-Pack)', 7, 650),
+(1025, 'A', 'Software for music creation 2026 made by IZIO', 12, 199),
+(1026, 'E', 'QuiteQuiet RGB Fan 120mm', 7, 350),
+(1027, 'C', 'Liam´s Comp-s Motherboard B850 GAMING WIFI', 9, 4690),
+(1028, 'C', 'Liam´s Comp-s CPU LC5', 2, 5490)
+on conflict (id_produktu) do update set id_vyrobce=excluded.id_vyrobce, nazev_produktu=excluded.nazev_produktu, id_kategorie=excluded.id_kategorie, jednotkova_cena=excluded.jednotkova_cena;
+
+-- Uživatelé
+insert into public.uzivatele (id_uzivatele, login, jmeno_a_prijmeni, oddeleni) values
+('1A', 'evičkanovotná', 'Eva Novotná', 'Prodej'),
+('2B', 'petrč', 'Petr Černý', 'Vedení společnosti'),
+('3C', 'jakubjelen', 'Jakub Jelen', 'IT'),
+('4D', 'novákpavel', 'Pavel Novák', 'Sklad'),
+('5E', 'danklein', 'Daniel Klein', 'IT'),
+('6F', 'martinzlín', 'Martin Zlínský', 'Sklad'),
+('7G', 'mkrál', 'Matyáš Král', 'Prodej'),
+('8H', 'urbandavid', 'David Urban', 'IT'),
+('9I', 'veseláhelen', 'Helena Veselá', 'Účetní'),
+('10J', 'karolínapokorná', 'Karolína Pokorná', 'Prodej')
+on conflict (id_uzivatele) do update set login=excluded.login, jmeno_a_prijmeni=excluded.jmeno_a_prijmeni, oddeleni=excluded.oddeleni;
+
+-- Role
+insert into public.role (id_role, nazev_role, popis_opravneni) values
+('100A', 'Administrátor', 'Správa uživatelů, rolí a systému'),
+('100E', 'Editor', 'Uprava katalogu a skladové záznamy'),
+('100Č', 'Čtenář', 'Prohlížení dat a dashboard bez úprav pro Sklad'),
+('100Ú', 'Účetní', 'Přístup k cenám, hodnotám skladu a reportům')
+on conflict (id_role) do update set nazev_role=excluded.nazev_role, popis_opravneni=excluded.popis_opravneni;
+
+-- Přiřazení rolí
+insert into public.prirazeni_roli (id_prirazeni, id_uzivatele, id_role) values
+('A1', '1A', '100Č'),
+('B2', '2B', '100A'),
+('K11', '2B', '100E'),
+('C3', '3C', '100E'),
+('D4', '4D', '100Č'),
+('E5', '5E', '100E'),
+('F6', '6F', '100Č'),
+('G7', '7G', '100Č'),
+('H8', '8H', '100E'),
+('I9', '9I', '100Ú'),
+('J10', '10J', '100Č')
+on conflict (id_prirazeni) do update set id_uzivatele=excluded.id_uzivatele, id_role=excluded.id_role;
+
+-- Pohyby skladu
+insert into public.pohyby_skladu (id_pohybu, excel_id_pohybu, datum, id_produktu, typ_pohybu, mnozstvi, hodnota_kc, id_dodavatele) values
+(2001, 2001, '2026-11-05', 1001, 'Příjem', 40, 63600, 101),
+(2002, 2002, '2026-11-05', 1002, 'Příjem', 32, 102080, 101),
+(2003, 2003, '2026-11-08', 1003, 'Příjem', 101, 19190, 101),
+(2004, 2004, '2026-11-02', 1004, 'Příjem', 28, 5040, 101),
+(2005, 2005, '2026-11-05', 1005, 'Příjem', 20, 33800, 101),
+(2006, 2006, '2026-11-02', 1006, 'Příjem', 15, 5850, 101),
+(2007, 2007, '2026-11-02', 1007, 'Příjem', 35, 31150, 101),
+(2008, 2008, '2026-11-02', 1008, 'Příjem', 23, 41170, 101),
+(2009, 2009, '2026-11-12', 1009, 'Příjem', 17, 55930, 101),
+(2010, 2010, '2026-11-12', 1010, 'Příjem', 9, 161910, 102),
+(2011, 2011, '2026-11-05', 1011, 'Příjem', 50, 34500, 102),
+(2012, 2012, '2026-11-12', 1012, 'Příjem', 12, 161880, 101),
+(2013, 2013, '2026-11-05', 1013, 'Příjem', 30, 38700, 102),
+(2014, 2014, '2026-11-12', 1014, 'Příjem', 34, 169660, 102),
+(2015, 2015, '2026-11-12', 1015, 'Příjem', 6, 14940, 103),
+(2016, 2016, '2026-11-12', 1016, 'Příjem', 23, 64170, 102),
+(2017, 2017, '2026-11-17', 1017, 'Příjem', 3, 37470, 102),
+(2018, 2018, '2026-11-02', 1018, 'Příjem', 46, 22540, 102),
+(2019, 2019, '2026-11-08', 1019, 'Příjem', 13, 11570, 104),
+(2020, 2020, '2026-11-08', 1020, 'Příjem', 31, 30690, 104),
+(2021, 2021, '2026-11-02', 1021, 'Příjem', 20, 77800, 104),
+(2022, 2022, '2026-11-02', 1022, 'Příjem', 18, 23220, 104),
+(2023, 2023, '2026-11-02', 1023, 'Příjem', 17, 44030, 104),
+(2024, 2024, '2026-11-08', 1024, 'Příjem', 14, 9100, 104),
+(2025, 2025, '2026-11-02', 1025, 'Příjem', 10, 1990, 101),
+(2026, 2026, '2026-11-08', 1026, 'Příjem', 31, 10850, 104),
+(2027, 2027, '2026-11-17', 1027, 'Příjem', 29, 136010, 105),
+(2028, 2028, '2026-11-17', 1028, 'Příjem', 38, 208620, 105),
+(2029, 2018, '2026-11-05', 1018, 'Výdej', 25, 12250, 102),
+(2030, 2008, '2026-11-06', 1008, 'Výdej', 5, 8950, 101),
+(2031, 2004, '2026-11-04', 1004, 'Výdej', 7, 1260, 101),
+(2032, 2021, '2026-11-06', 1021, 'Výdej', 9, 35010, 104),
+(2033, 2001, '2026-11-06', 1001, 'Výdej', 12, 19080, 101),
+(2034, 2027, '2026-11-19', 1027, 'Výdej', 8, 37520, 105),
+(2035, 2028, '2026-11-19', 1028, 'Výdej', 18, 98820, 105)
+on conflict (id_pohybu) do update set excel_id_pohybu=excluded.excel_id_pohybu, datum=excluded.datum, id_produktu=excluded.id_produktu, typ_pohybu=excluded.typ_pohybu, mnozstvi=excluded.mnozstvi, hodnota_kc=excluded.hodnota_kc, id_dodavatele=excluded.id_dodavatele;
+
+-- Pohledy, které lze použít pro přehledy a grafy
+create or replace view public.prehled_pohybu_podle_typu as
+select typ_pohybu, sum(mnozstvi) as soucet_mnozstvi_ks, sum(hodnota_kc) as soucet_hodnota_kc
+from public.pohyby_skladu group by typ_pohybu;
+create or replace view public.prehled_produktu as
+select p.id_produktu, p.nazev_produktu, k.nazev_kategorie, v.nazev_vyrobce, p.jednotkova_cena
+from public.produkty p join public.kategorie k on k.id_kategorie=p.id_kategorie
+join public.vyrobci v on v.id_vyrobce=p.id_vyrobce;
+create or replace view public.prehled_pohybu_detail as
+select ps.id_pohybu, ps.datum, ps.typ_pohybu, ps.mnozstvi, ps.hodnota_kc, p.nazev_produktu, d.nazev_dodavatele
+from public.pohyby_skladu ps join public.produkty p on p.id_produktu=ps.id_produktu
+left join public.dodavatele d on d.id_dodavatele=ps.id_dodavatele;
+
+commit;
+
+-- Kontrola po spuštění:
+-- select * from public.prehled_pohybu_podle_typu;
+-- select * from public.prehled_produktu;
+-- select * from public.pohyby_skladu order by datum;
